@@ -109,22 +109,18 @@ class TopLevelTermFilter extends InOperator {
     $field_table = "node__{$field_name}";
     $column = "{$field_name}_target_id";
 
-    // Use a correlated subquery instead of an INNER JOIN. A node with more
-    // than one matching term reference would otherwise be returned once per
-    // match; collapsing that back to one row per node normally means
-    // Sql::setDistinct(), but that method is protected and not callable
-    // from filter plugins. A subquery avoids the duplication in the first
-    // place, so no distinct step is needed.
-    $subquery = \Drupal::database()->select($field_table, 'ttmf_sub');
+    // Use a subquery instead of a join, so that a node with several matching
+    // terms is still listed once. Passing the query object, not its SQL, keeps
+    // its placeholders apart from those of the view's other filters.
+    /** @var \Drupal\views\Plugin\views\query\Sql $query */
+    $query = $this->query;
+    $subquery = $query->getConnection()->select($field_table, 'ttmf_sub');
     $subquery->addField('ttmf_sub', 'entity_id');
     $subquery->condition('ttmf_sub.' . $column, $all_matching_tids, 'IN');
     $subquery->condition('ttmf_sub.deleted', 0);
 
-    $this->query->addWhereExpression(
-      $this->options['group'],
-      'node_field_data.nid IN (' . $subquery . ')',
-      $subquery->arguments()
-    );
+    $operator = $this->operator === 'not in' ? 'NOT IN' : 'IN';
+    $query->addWhere($this->options['group'], "$this->tableAlias.nid", $subquery, $operator);
   }
 
 }
