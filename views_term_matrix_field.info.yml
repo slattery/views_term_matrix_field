@@ -1,5 +1,10 @@
 name: 'Taxonomy Matrix Views Field & Filter'
 type: module
 description: 'Provides custom Views field and filter plugins for taxonomy term matrix rollups (first-level term columns, including child terms).'
-core_version_requirement: ^9 || ^10 || ^11
 package: Custom
+version: v3.0.0
+core_version_requirement: ^11.5
+dependencies:
+  - drupal:node
+  - drupal:taxonomy
+  - drupal:views
