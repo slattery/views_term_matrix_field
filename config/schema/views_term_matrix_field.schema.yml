@@ -1,0 +1,29 @@
+# Schema for the views plugins of the Taxonomy Matrix Views module.
+
+views.field.top_level_term_status:
+  type: views_field
+  label: 'Top level term status'
+  mapping:
+    vocabulary:
+      type: string
+      label: 'Vocabulary'
+    target_term_identifier:
+      type: string
+      label: 'UUID of the top level term'
+    taxonomy_field_name:
+      type: string
+      label: 'Taxonomy reference field machine name'
+    display_mode:
+      type: string
+      label: 'Display as'
+
+views.filter.top_level_term_filter:
+  type: views.filter.in_operator
+  label: 'Top level term'
+  mapping:
+    vocabulary:
+      type: string
+      label: 'Vocabulary'
+    taxonomy_field_name:
+      type: string
+      label: 'Taxonomy reference field machine name'

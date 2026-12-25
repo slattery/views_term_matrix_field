@@ -2,30 +2,27 @@
 
 namespace Drupal\views_term_matrix_field\Plugin\views\field;
 
+use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Entity\FieldableEntityInterface;
+use Drupal\Core\Field\EntityReferenceFieldItemListInterface;
+use Drupal\Core\Form\FormStateInterface;
+use Drupal\views\Attribute\ViewsField;
 use Drupal\views\Plugin\views\field\FieldPluginBase;
 use Drupal\views\ResultRow;
-use Drupal\Core\Form\FormStateInterface;
-use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
-use Symfony\Component\DependencyInjection\ContainerInterface;
-use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\views_term_matrix_field\TopLevelTermTrait;
 
 /**
- * Custom Views field plugin: matrix column showing whether a node is tagged
- * with a given top-level term or any of its descendants.
+ * Matrix column for one top-level term.
  *
- * @ViewsField("top_level_term_status")
+ * Shows whether a node is tagged with the term or any of its descendants, or
+ * how many of its tags are.
+ *
+ * @ingroup views_field_handlers
  */
-class TopLevelTermStatus extends FieldPluginBase implements ContainerFactoryPluginInterface {
+#[ViewsField('top_level_term_status')]
+class TopLevelTermStatus extends FieldPluginBase {
 
   use TopLevelTermTrait;
-
-  /**
-   * The entity type manager.
-   *
-   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
-   */
-  protected $entityTypeManager;
 
   /**
    * Cache of UUID => resolved term ID, shared across all rows/columns.
@@ -34,24 +31,13 @@ class TopLevelTermStatus extends FieldPluginBase implements ContainerFactoryPlug
    */
   protected static $targetTermCache = [];
 
-  /**
-   * Constructs a TopLevelTermStatus object.
-   */
-  public function __construct(array $configuration, $plugin_id, $plugin_definition, EntityTypeManagerInterface $entity_type_manager) {
+  public function __construct(
+    array $configuration,
+    $plugin_id,
+    $plugin_definition,
+    protected EntityTypeManagerInterface $entityTypeManager,
+  ) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
-    $this->entityTypeManager = $entity_type_manager;
-  }
-
-  /**
-   * {@inheritdoc}
-   */
-  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    return new static(
-      $configuration,
-      $plugin_id,
-      $plugin_definition,
-      $container->get('entity_type.manager')
-    );
   }
 
   /**
@@ -92,10 +78,7 @@ class TopLevelTermStatus extends FieldPluginBase implements ContainerFactoryPlug
 
     $term_options = ['' => $this->t('- Select a term -')];
     if ($selected_vid) {
-      $term_storage = $this->entityTypeManager->getStorage('taxonomy_term');
-      foreach ($term_storage->loadTree($selected_vid, 0, 1, TRUE) as $term) {
-        $term_options[$term->uuid()] = $term->label();
-      }
+      $term_options += $this->getTopLevelTermOptions($selected_vid);
     }
 
     $form['target_term_identifier'] = [
@@ -156,7 +139,7 @@ class TopLevelTermStatus extends FieldPluginBase implements ContainerFactoryPlug
    *   The resolved term ID, or NULL if the UUID doesn't match a term.
    */
   protected function getTargetTid() {
-    $identifier = trim($this->options['target_term_identifier']);
+    $identifier = $this->getTrimmedOption('target_term_identifier');
     if (array_key_exists($identifier, self::$targetTermCache)) {
       return self::$targetTermCache[$identifier];
     }
@@ -175,16 +158,18 @@ class TopLevelTermStatus extends FieldPluginBase implements ContainerFactoryPlug
    */
   public function render(ResultRow $values) {
     $node = $this->getEntity($values);
-    $field_name = trim($this->options['taxonomy_field_name']);
+    $field_name = $this->getTrimmedOption('taxonomy_field_name');
     $target_tid = $this->getTargetTid();
     $is_count = $this->options['display_mode'] === 'count';
 
-    if (!$node || !$target_tid || !$node->hasField($field_name)) {
+    if (!$node instanceof FieldableEntityInterface || !$target_tid || !$node->hasField($field_name)) {
       return $is_count ? '0' : '-';
     }
 
     $count = 0;
-    foreach ($node->get($field_name)->referencedEntities() as $term) {
+    $items = $node->get($field_name);
+    $terms = $items instanceof EntityReferenceFieldItemListInterface ? $items->referencedEntities() : [];
+    foreach ($terms as $term) {
       $roots = $this->getTopLevelAncestors((int) $term->id());
       if (isset($roots[$target_tid])) {
         $count++;
