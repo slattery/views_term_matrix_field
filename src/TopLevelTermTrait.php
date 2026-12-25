@@ -9,11 +9,13 @@ namespace Drupal\views_term_matrix_field;
  * parent in Drupal, so "the root" is not always singular. This walks every
  * parent branch and returns the full set of top-level ancestor term IDs,
  * rather than assuming a single linear ancestry chain.
+ *
+ * Classes using this trait must set $entityTypeManager.
  */
 trait TopLevelTermTrait {
 
   /**
-   * Static cache: term ID => array of top-level ancestor term IDs (keyed by tid).
+   * Static cache of top-level ancestor term IDs, keyed by term ID.
    *
    * @var array
    */
@@ -33,10 +35,37 @@ trait TopLevelTermTrait {
    */
   protected function getVocabularyOptions($include_blank = TRUE) {
     $options = $include_blank ? ['' => $this->t('- Select a vocabulary -')] : [];
-    foreach (\Drupal::entityTypeManager()->getStorage('taxonomy_vocabulary')->loadMultiple() as $vid => $vocabulary) {
+    foreach ($this->entityTypeManager->getStorage('taxonomy_vocabulary')->loadMultiple() as $vid => $vocabulary) {
       $options[$vid] = $vocabulary->label();
     }
     return $options;
+  }
+
+  /**
+   * Builds a #options array of a vocabulary's first-level terms.
+   *
+   * @param string $vid
+   *   The vocabulary machine name.
+   *
+   * @return array
+   *   Term UUID => label, suitable for a '#options' array.
+   */
+  protected function getTopLevelTermOptions(string $vid): array {
+    /** @var \Drupal\taxonomy\TermStorageInterface $storage */
+    $storage = $this->entityTypeManager->getStorage('taxonomy_term');
+    $options = [];
+    foreach ($storage->loadTree($vid, 0, 1, TRUE) as $term) {
+      $options[$term->uuid()] = $term->label();
+    }
+    return $options;
+  }
+
+  /**
+   * Gets a text option without the spaces around it.
+   */
+  protected function getTrimmedOption(string $name): string {
+    // The characters are listed because the default changes in PHP 8.6.
+    return trim((string) $this->options[$name], " \n\r\t\v\0");
   }
 
   /**
@@ -57,7 +86,7 @@ trait TopLevelTermTrait {
       return self::$topLevelAncestorCache[$tid];
     }
 
-    $storage = \Drupal::entityTypeManager()->getStorage('taxonomy_term');
+    $storage = $this->entityTypeManager->getStorage('taxonomy_term');
     $roots = [];
     $visited = [];
     $queue = [$tid];
@@ -77,7 +106,7 @@ trait TopLevelTermTrait {
 
       $parent_ids = [];
       foreach ($term->get('parent') as $item) {
-        $parent_ids[] = (int) $item->target_id;
+        $parent_ids[] = (int) $item->get('target_id')->getValue();
       }
 
       // No parent references, or an explicit <root> (0) reference,

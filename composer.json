@@ -2,5 +2,9 @@
   "name": "slattery/views_term_matrix_field",
   "description": "Provides custom Views field and filter plugins for taxonomy term matrix rollups (first-level term columns, including child terms).",
   "type": "drupal-custom-module",
-  "license": "GPL-2.0-or-later"
+  "license": "GPL-2.0-or-later",
+  "require": {
+    "php": ">=8.3",
+    "drupal/core": "^11.5"
+  }
 }

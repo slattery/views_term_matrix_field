@@ -2,19 +2,32 @@
 
 namespace Drupal\views_term_matrix_field\Plugin\views\filter;
 
-use Drupal\views\Plugin\views\filter\InOperator;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\views\Attribute\ViewsFilter;
+use Drupal\views\Plugin\views\filter\InOperator;
 use Drupal\views_term_matrix_field\TopLevelTermTrait;
 
 /**
- * Custom Views filter plugin: rows where a node has a chosen top-level term
- * or any of its descendants.
+ * Filters nodes by top-level term.
  *
- * @ViewsFilter("top_level_term_filter")
+ * Matches nodes tagged with a chosen top-level term or any of its descendants.
+ *
+ * @ingroup views_filter_handlers
  */
+#[ViewsFilter('top_level_term_filter')]
 class TopLevelTermFilter extends InOperator {
 
   use TopLevelTermTrait;
+
+  public function __construct(
+    array $configuration,
+    $plugin_id,
+    $plugin_definition,
+    protected EntityTypeManagerInterface $entityTypeManager,
+  ) {
+    parent::__construct($configuration, $plugin_id, $plugin_definition);
+  }
 
   /**
    * {@inheritdoc}
@@ -38,7 +51,7 @@ class TopLevelTermFilter extends InOperator {
     $form['vocabulary'] = [
       '#type' => 'select',
       '#title' => $this->t('Vocabulary'),
-      '#description' => $this->t('The value checkboxes below list this vocabulary\'s first-level terms. After changing this, save and reopen this filter to refresh the list.'),
+      '#description' => $this->t("The value checkboxes below list this vocabulary's first-level terms. After changing this, save and reopen this filter to refresh the list."),
       '#options' => $this->getVocabularyOptions(),
       '#default_value' => $this->options['vocabulary'],
       '#weight' => -10,
@@ -64,14 +77,8 @@ class TopLevelTermFilter extends InOperator {
    */
   public function getValueOptions() {
     if (!isset($this->valueOptions)) {
-      $this->valueOptions = [];
       $vid = $this->options['vocabulary'];
-      if ($vid) {
-        $storage = \Drupal::entityTypeManager()->getStorage('taxonomy_term');
-        foreach ($storage->loadTree($vid, 0, 1, TRUE) as $term) {
-          $this->valueOptions[$term->uuid()] = $term->label();
-        }
-      }
+      $this->valueOptions = $vid ? $this->getTopLevelTermOptions($vid) : [];
     }
     return $this->valueOptions;
   }
@@ -86,8 +93,9 @@ class TopLevelTermFilter extends InOperator {
     }
 
     $vid = $this->options['vocabulary'];
-    $field_name = trim($this->options['taxonomy_field_name']);
-    $term_storage = \Drupal::entityTypeManager()->getStorage('taxonomy_term');
+    $field_name = $this->getTrimmedOption('taxonomy_field_name');
+    /** @var \Drupal\taxonomy\TermStorageInterface $term_storage */
+    $term_storage = $this->entityTypeManager->getStorage('taxonomy_term');
 
     $all_matching_tids = [];
     foreach ($this->value as $uuid) {
@@ -109,22 +117,18 @@ class TopLevelTermFilter extends InOperator {
     $field_table = "node__{$field_name}";
     $column = "{$field_name}_target_id";
 
-    // Use a correlated subquery instead of an INNER JOIN. A node with more
-    // than one matching term reference would otherwise be returned once per
-    // match; collapsing that back to one row per node normally means
-    // Sql::setDistinct(), but that method is protected and not callable
-    // from filter plugins. A subquery avoids the duplication in the first
-    // place, so no distinct step is needed.
-    $subquery = \Drupal::database()->select($field_table, 'ttmf_sub');
+    // Use a subquery instead of a join, so that a node with several matching
+    // terms is still listed once. Passing the query object, not its SQL, keeps
+    // its placeholders apart from those of the view's other filters.
+    /** @var \Drupal\views\Plugin\views\query\Sql $query */
+    $query = $this->query;
+    $subquery = $query->getConnection()->select($field_table, 'ttmf_sub');
     $subquery->addField('ttmf_sub', 'entity_id');
     $subquery->condition('ttmf_sub.' . $column, $all_matching_tids, 'IN');
     $subquery->condition('ttmf_sub.deleted', 0);
 
-    $this->query->addWhereExpression(
-      $this->options['group'],
-      'node_field_data.nid IN (' . $subquery . ')',
-      $subquery->arguments()
-    );
+    $operator = $this->operator === 'not in' ? 'NOT IN' : 'IN';
+    $query->addWhere($this->options['group'], "$this->tableAlias.nid", $subquery, $operator);
   }
 
 }

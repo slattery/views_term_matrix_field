@@ -1,0 +1,27 @@
+---
+label: 'Building a table of content by top-level term'
+top_level: true
+---
+<h2>{% trans %}Goal{% endtrans %}</h2>
+<p>{% trans %}Build a table with a row for each content item and a column for each top-level taxonomy term. A column is checked when the item is tagged with that term or any term below it.{% endtrans %}</p>
+<h2>{% trans %}Add a column{% endtrans %}</h2>
+<ol>
+  <li>{% trans %}Create or edit a view that shows <em>Content</em> in the <em>Table</em> format.{% endtrans %}</li>
+  <li>{% trans %}Next to <em>Fields</em>, click <em>Add</em> and select <em>Top Level Taxonomy Term Matrix Status</em>.{% endtrans %}</li>
+  <li>{% trans %}Choose the <em>Vocabulary</em>, enter the machine name of the content's term reference field, such as <em>field_categories</em>, and apply.{% endtrans %}</li>
+  <li>{% trans %}Open the field's settings again. <em>Target Top Level Term</em> now lists the vocabulary's top-level terms: choose the one for this column.{% endtrans %}</li>
+  <li>{% trans %}Under <em>Display as</em>, choose a checkmark or a count of the matching terms, then apply.{% endtrans %}</li>
+  <li>{% trans %}Repeat for each column, then save the view.{% endtrans %}</li>
+</ol>
+<h2>{% trans %}Filter the rows{% endtrans %}</h2>
+<ol>
+  <li>{% trans %}Next to <em>Filter criteria</em>, click <em>Add</em> and select <em>Has Top Level Taxonomy Term (including children)</em>.{% endtrans %}</li>
+  <li>{% trans %}Choose the <em>Vocabulary</em>, enter the machine name of the term reference field, and apply.{% endtrans %}</li>
+  <li>{% trans %}Open the filter's settings again, choose the terms, then apply and save the view.{% endtrans %}</li>
+</ol>
+<h2>{% trans %}Things to watch for{% endtrans %}</h2>
+<ul>
+  <li>{% trans %}The list of terms only changes after you apply a new vocabulary and open the settings again.{% endtrans %}</li>
+  <li>{% trans %}The term reference field must be on the content itself, not on a paragraph or other item it refers to.{% endtrans %}</li>
+  <li>{% trans %}If every term chosen in the filter has been deleted, the filter does nothing and the view lists all rows.{% endtrans %}</li>
+</ul>
